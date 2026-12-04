@@ -50,3 +50,22 @@ release:
     ---
 
     Released by [GoReleaser](https://github.com/goreleaser/goreleaser).
+
+nfpms:
+  - formats:
+      - apk
+      - deb
+      - rpm
+      - archlinux
+    contents:
+      - src: build/package/config.empty.yml
+        dst: /etc/feedrrr/config.yml
+        type: config|noreplace
+      - src: build/package/feedrrr.service
+        dst: /usr/lib/systemd/system/feedrrr.service
+        file_info:
+          mode: 0644
+    maintainer: "das-kaesebrot <49565683+das-kaesebrot@users.noreply.github.com>"
+    scripts:
+      postinstall: build/package/scripts/postinstall.sh
+      preremove: build/package/scripts/preremove.sh
