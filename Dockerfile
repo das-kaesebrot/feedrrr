@@ -19,5 +19,8 @@ COPY --from=docker.io/library/alpine /etc/ssl/certs/ca-certificates.crt /etc/ssl
 
 COPY --from=build /usr/local/bin/app /usr/local/bin/feedrrr
 COPY contrib/config.empty.yml /etc/feedrrr/config.yml
+COPY contrib/passwd /etc/passwd
+
+USER feedrrr
 
 ENTRYPOINT ["/usr/local/bin/feedrrr"]
