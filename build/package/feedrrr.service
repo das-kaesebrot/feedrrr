@@ -1,0 +1,15 @@
+[Unit]
+Description=feedrrr RSS feed polling daemon
+After=network.target
+
+[Service]
+Type=simple
+User=feedrrr
+Group=feedrrr
+WorkingDirectory=/usr/local/bin
+ExecStart=/usr/bin/feedrrr
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
