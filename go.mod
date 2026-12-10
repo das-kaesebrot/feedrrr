@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/go-co-op/gocron/v2 v2.23.2
 	github.com/google/uuid v1.6.0
-	github.com/k3a/html2text v1.5.1
+	github.com/k3a/html2text v1.5.2
 	github.com/mmcdole/gofeed v1.5.0
 	github.com/nicholas-fedor/shoutrrr v0.25.1
 	github.com/spf13/viper v1.21.0
