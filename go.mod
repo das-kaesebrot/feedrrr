@@ -1,6 +1,6 @@
 module dev.kaesebrot.eu/go/feedrrr
 
-go 1.27
+go 1.27.4
 
 require (
 	github.com/go-co-op/gocron/v2 v2.23.2
