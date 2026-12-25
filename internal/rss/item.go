@@ -3,7 +3,7 @@ package rss
 import (
 	"time"
 
-	"github.com/mmcdole/gofeed"
+	"github.com/mmcdole/gofeed/v2"
 )
 
 type RSSItem struct {
@@ -15,21 +15,13 @@ type RSSItem struct {
 	Link        string
 }
 
-func RSSItemFromGoFeedItem(item *gofeed.Item) *RSSItem {
-	// Not every feed item carries a parseable date; never deref nil
-	var pubDate time.Time
-	if item.PublishedParsed != nil {
-		pubDate = *item.PublishedParsed
-	} else if item.UpdatedParsed != nil {
-		pubDate = *item.UpdatedParsed
-	}
-
+func RSSItemFromGoFeedItem(item gofeed.Item) *RSSItem {
 	return &RSSItem{
 		Title:       item.Title,
-		PubDate:     pubDate,
+		PubDate:     item.Published,
 		Content:     item.Content,
 		Description: item.Description,
-		GUID:        item.GUID,
+		GUID:        item.ID,
 		Link:        item.Link,
 	}
 }
