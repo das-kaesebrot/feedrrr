@@ -16,9 +16,14 @@ type RSSItem struct {
 }
 
 func RSSItemFromGoFeedItem(item gofeed.Item) *RSSItem {
+	pubDate := item.Published
+	if pubDate.IsZero() {
+		pubDate = item.Updated
+	}
+
 	return &RSSItem{
 		Title:       item.Title,
-		PubDate:     item.Published,
+		PubDate:     pubDate,
 		Content:     item.Content,
 		Description: item.Description,
 		GUID:        item.ID,
