@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/mmcdole/gofeed"
+	"github.com/mmcdole/gofeed/v2"
 )
 
 type FeedPoller interface {
@@ -21,7 +21,6 @@ type RSSJob struct {
 	feedURL     *url.URL
 	titlePrefix string
 	sender      MessageSender
-	fp          *gofeed.Parser
 }
 
 // GUIDJob remembers every item key seen in the previous fetch, so items that
@@ -31,19 +30,10 @@ type GUIDJob struct {
 	seen map[string]struct{}
 }
 
-func newFeedParser(fetchTimeout time.Duration) *gofeed.Parser {
-	fp := gofeed.NewParser()
-	fp.Client = &http.Client{Timeout: fetchTimeout}
-	return fp
-}
-
 // itemKey identifies an item: GUID, falling back to link, then title.
-func itemKey(item *gofeed.Item) string {
-	if item == nil {
-		return ""
-	}
-	if item.GUID != "" {
-		return item.GUID
+func itemKey(item gofeed.Item) string {
+	if item.ID != "" {
+		return item.ID
 	}
 	if item.Link != "" {
 		return item.Link
@@ -51,12 +41,9 @@ func itemKey(item *gofeed.Item) string {
 	return item.Title
 }
 
-func itemKeys(items []*gofeed.Item) map[string]struct{} {
+func itemKeys(items []gofeed.Item) map[string]struct{} {
 	keys := make(map[string]struct{}, len(items))
 	for _, item := range items {
-		if item == nil {
-			continue
-		}
 		keys[itemKey(item)] = struct{}{}
 	}
 	return keys
@@ -69,7 +56,7 @@ type PubDateJob struct {
 }
 
 func (j *GUIDJob) Init(ctx context.Context) error {
-	feed, err := j.fp.ParseURLWithContext(j.feedURL.String(), ctx)
+	feed, err := parseURLWithContext(j.feedURL.String(), ctx)
 	if err != nil {
 		return err
 	}
@@ -80,7 +67,7 @@ func (j *GUIDJob) Init(ctx context.Context) error {
 }
 
 func (j *GUIDJob) RetrieveAndSendNewItems(ctx context.Context) error {
-	feed, err := j.fp.ParseURLWithContext(j.feedURL.String(), ctx)
+	feed, err := parseURLWithContext(j.feedURL.String(), ctx)
 	if err != nil {
 		return err
 	}
@@ -102,10 +89,6 @@ func (j *GUIDJob) RetrieveAndSendNewItems(ctx context.Context) error {
 	j.sender.InitQueue(len(feed.Items))
 
 	for idx, item := range feed.Items {
-		if item == nil {
-			j.logger.Debug("Recieved nil item", "idx", idx)
-			continue
-		}
 		if _, ok := j.seen[itemKey(item)]; ok {
 			continue
 		}
@@ -130,7 +113,7 @@ func (j *GUIDJob) RetrieveAndSendNewItems(ctx context.Context) error {
 func (j *PubDateJob) Init(ctx context.Context) error {
 	defer j.logger.Debug("Init", "lastPubDate", *j.lastPubDate)
 
-	feed, err := j.fp.ParseURLWithContext(j.feedURL.String(), ctx)
+	feed, err := parseURLWithContext(j.feedURL.String(), ctx)
 	if err != nil {
 		return err
 	}
@@ -139,12 +122,12 @@ func (j *PubDateJob) Init(ctx context.Context) error {
 		return nil
 	}
 
-	*j.lastPubDate = *feed.Items[0].PublishedParsed
+	*j.lastPubDate = feed.Items[0].Published
 	return nil
 }
 
 func (j *PubDateJob) RetrieveAndSendNewItems(ctx context.Context) error {
-	feed, err := j.fp.ParseURLWithContext(j.feedURL.String(), ctx)
+	feed, err := parseURLWithContext(j.feedURL.String(), ctx)
 	if err != nil {
 		return err
 	}
@@ -157,18 +140,18 @@ func (j *PubDateJob) RetrieveAndSendNewItems(ctx context.Context) error {
 	j.sender.InitQueue(len(feed.Items))
 
 	now := time.Now()
-	currentTopPubDate := *feed.Items[0].PublishedParsed
+	currentTopPubDate := feed.Items[0].Published
 	if !j.sendFutureItems && currentTopPubDate.After(now) {
 		currentTopPubDate = now
 	}
 
 	for idx, item := range feed.Items {
 		// assumption: items are sorted by pubdate
-		if item.PublishedParsed.Before(*j.lastPubDate) {
+		if item.Published.Before(*j.lastPubDate) {
 			j.logger.Debug("Break", "item", item, "lastPubDate", *j.lastPubDate, "idx", idx)
 			break
 		}
-		if !j.sendFutureItems && item.PublishedParsed.After(now) {
+		if !j.sendFutureItems && item.Published.After(now) {
 			j.logger.Debug("Continue", "item", item, "lastPubDate", *j.lastPubDate, "idx", idx)
 			continue
 		}
@@ -199,7 +182,6 @@ func NewGUIDJob(logger slog.Logger, url url.URL, titlePrefix string, fetchTimeou
 			feedURL:     &url,
 			titlePrefix: titlePrefix,
 			sender:      sender,
-			fp:          newFeedParser(fetchTimeout),
 		},
 		nil,
 	}
@@ -214,9 +196,31 @@ func NewPubDateJob(logger slog.Logger, url url.URL, titlePrefix string, sendFutu
 			feedURL:     &url,
 			titlePrefix: titlePrefix,
 			sender:      sender,
-			fp:          newFeedParser(fetchTimeout),
 		},
 		&lastPubDate,
 		sendFutureItems,
 	}
+}
+
+func parseURLWithContext(url string, ctx context.Context) (*gofeed.Feed, error) {
+	client := new(http.Client{
+		Timeout: time.Second * 30,
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "dev.kaesebrot.eu/go/feedrrr/v1")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	feed, err := gofeed.ParseResponse(resp)
+	if err != nil {
+		return nil, err
+	}
+
+	return feed, nil
 }
