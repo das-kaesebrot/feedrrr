@@ -203,12 +203,15 @@ func NewPubDateJob(logger slog.Logger, url url.URL, titlePrefix string, sendFutu
 }
 
 func parseURLWithContext(url string, ctx context.Context) (*gofeed.Feed, error) {
+	client := new(http.Client{
+		Timeout: time.Second * 30,
+	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "dev.kaesebrot.eu/go/feedrrr/v1")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
